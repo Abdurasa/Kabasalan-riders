@@ -2,10 +2,10 @@
 {
   "name": "kabasalan-riders",
   "version": "1.0.0",
-  "description": "Kabasalan Riders Delivery and Booking App",
   "private": true,
+  "description": "Kabasalan Riders Android Delivery App",
   "scripts": {
-    "build": "echo Build started"
+    "build": "echo Kabasalan Riders ready"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
