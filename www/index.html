@@ -205,7 +205,20 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 const db = createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let user=null, profile=null, map=null, marker=null, lat=null, lng=null, currentOrder=null;
 const $=id=>document.getElementById(id);
-window.choose=s=>{$('service').value=s};
+
+window.choose = s => {
+  $('service').value = s;
+
+  $('bookmsg').textContent = 'Selected: ' + s;
+
+  $('service').scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
+
+  $('pickup').focus({ preventScroll: true });
+};
+
 window.login=async()=>{
  const {data,error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});
  $('authmsg').textContent=error?.message||'';
