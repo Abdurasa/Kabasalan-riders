@@ -1,44 +1,47 @@
-name: Build Kabasalan Rider APK
+
+name: Build Kabasalan Riders APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Install Capacitor and Build Android Project
-        run: |
-          npm install
-          npx cap init "Kabasalan Riders" "com.kabasalan.riders" --web-dir=www
-          npx cap add android
-          npx cap sync android
+      - name: Install dependencies
+        run: npm install
 
-      - name: Build Debug APK
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync Android
+        run: npx cap sync android
+
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload Kabasalan Rider APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Kabasalan-Riders-App
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
