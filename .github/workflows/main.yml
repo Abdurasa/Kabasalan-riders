@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -27,6 +27,15 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Create Capacitor configuration
+        run: |
+          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.kabasalan.riders',appName:'Kabasalan Riders',webDir:'www'},null,2))"
+
+      - name: Check web files
+        run: |
+          test -f www/index.html
+          test -f www/config.js
 
       - name: Add Android platform
         run: npx cap add android
@@ -45,3 +54,4 @@ jobs:
         with:
           name: Kabasalan-Riders-App
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          
