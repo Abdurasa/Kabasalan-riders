@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#087c45">
+<title>Kabasalan Riders</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f7f4;color:#17251d;font-family:Arial,sans-serif}
+header{background:#087c45;color:white;padding:22px 18px;border-radius:0 0 22px 22px}
+header h2{margin:0;font-size:23px}
+header p{margin:7px 0 0;font-size:13px}
+main{padding:16px;max-width:650px;margin:auto}
+.card{background:white;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px #0000000b}
+h3{margin:0 0 13px}
+input,select,textarea{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #dce5de;border-radius:10px;font-size:15px;background:white}
+button{border:0;background:#087c45;color:white;padding:13px 16px;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer}
+button.secondary{background:#e5f4eb;color:#087c45}
+button.danger{background:#bd3030}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.service{background:#eff8f1;border-radius:13px;padding:15px;text-align:center;color:#087c45;font-weight:bold;cursor:pointer}
+.service span{display:block;font-size:25px;margin-bottom:7px}
+.small{font-size:12px;color:#718078}
+.hidden{display:none!important}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+#map{height:270px;border-radius:13px;margin:10px 0}
+nav{position:sticky;bottom:0;background:white;padding:10px;display:flex;justify-content:space-around;border-top:1px solid #ddd}
+nav button{background:transparent;color:#087c45;padding:9px 5px;font-size:12px}
+.status{padding:7px 10px;background:#e8f6ed;border-radius:20px;color:#087c45;font-size:12px;display:inline-block}
+.item{padding:12px 0;border-bottom:1px solid #eee}
+#app{padding-bottom:70px}
+</style>
+</head>
+<body>
+<header>
+ <h2>🏍️ KABASALAN RIDERS</h2>
+ <p>Your trusted riders in Kabasalan! 💚</p>
+</header>
+
+<main>
+<section id="auth">
+ <div class="card">
+  <h3>Welcome to Kabasalan Riders</h3>
+  <p class="small">Login to book your delivery or manage your rider account.</p>
+  <input id="email" type="email" placeholder="Email address">
+  <input id="password" type="password" placeholder="Password">
+  <button style="width:100%" onclick="login()">LOGIN</button>
+  <button class="secondary" style="width:100%;margin-top:9px" onclick="signup()">CREATE CUSTOMER ACCOUNT</button>
+  <p id="authmsg" class="small"></p>
+ </div>
+ <div class="card">
+  <h3>Apply as Rider 🏍️</h3>
+  <p class="small">Create an account first, then submit your rider application.</p>
+  <button class="secondary" onclick="document.getElementById('email').focus()">Register / Login to Apply</button>
+ </div>
+</section>
+
+<section id="app" class="hidden">
+ <div class="card">
+  <div class="row">
+   <div><b id="welcome">Hello!</b><p class="small" id="role">Customer</p></div>
+   <button class="secondary" onclick="logout()">LOGOUT</button>
+  </div>
+ </div>
+
+<section id="customer">
+ <div class="card">
+  <h3>What do you need today?</h3>
+  <div class="grid">
+   <div class="service" onclick="choose('Food Delivery')"><span>🍔</span>Food</div>
+   <div class="service" onclick="choose('Grocery')"><span>🛒</span>Grocery</div>
+   <div class="service" onclick="choose('Palengke')"><span>🥬</span>Palengke</div>
+   <div class="service" onclick="choose('Medicine')"><span>💊</span>Medicine</div>
+   <div class="service" onclick="choose('Parcel')"><span>📦</span>Parcel</div>
+   <div class="service" onclick="choose('Documents')"><span>📄</span>Documents</div>
+   <div class="service" onclick="choose('Bills Payment')"><span>💸</span>Bills</div>
+   <div class="service" onclick="choose('Angkas / Pahatod')"><span>🏍️</span>Angkas</div>
+   <div class="service" onclick="choose('Pabili')"><span>🛍️</span>Pabili</div>
+   <div class="service" onclick="choose('Pick-up & Delivery')"><span>🚚</span>Pick-up</div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h3>📍 Your Location</h3>
+  <p class="small">Allow location access to pin your delivery address.</p>
+  <button class="secondary" onclick="locate()">GET MY LOCATION</button>
+  <div id="map"></div>
+  <input id="address" placeholder="Complete delivery address / landmark">
+ </div>
+
+ <div class="card">
+  <h3>📝 Book a Delivery</h3>
+  <label class="small">Selected service</label>
+  <input id="service" placeholder="Choose a service" readonly>
+  <label class="small">Store / Pick-up location</label>
+  <input id="pickup" placeholder="Store or pick-up address">
+  <label class="small">Delivery destination</label>
+  <input id="destination" placeholder="Receiver's address">
+  <label class="small">Order details</label>
+  <textarea id="details" placeholder="What should the rider buy or deliver?"></textarea>
+  <label class="small">Payment method</label>
+  <select id="payment">
+   <option>Cash on Delivery</option>
+   <option>GCash</option>
+   <option>Bank Transfer</option>
+  </select>
+  <p>Starting fee: <b>₱35</b></p>
+  <p class="small">Additional store: ₱10 each. Outside Proper: quotation by rider.</p>
+  <button style="width:100%" onclick="book()">BOOK NOW</button>
+  <p id="bookmsg" class="small"></p>
+ </div>
+ <div class="card">
+  <h3>📦 My Orders</h3>
+  <div id="myorders">No orders yet.</div>
+ </div>
+</section>
+
+<section id="rider" class="hidden">
+ <div class="card">
+  <h3>🏍️ Rider Dashboard</h3>
+  <p>Availability: <span id="availability" class="status">Offline</span></p>
+  <button onclick="setOnline()">GO ONLINE / UPDATE LOCATION</button>
+  <div id="riderorders"></div>
+  <h3>My Earnings</h3>
+  <h2 id="earnings">₱0.00</h2>
+ </div>
+ <div class="card">
+  <h3>Apply as Rider</h3>
+  <input id="rname" placeholder="Full name">
+  <input id="rphone" placeholder="Mobile number">
+  <input id="rvehicle" placeholder="Vehicle type">
+  <input id="rlicense" placeholder="Driver's license number">
+  <button onclick="applyRider()">SUBMIT APPLICATION</button>
+  <p id="rmsg" class="small"></p>
+ </div>
+</section>
+
+<section id="admin" class="hidden">
+ <div class="card">
+  <h3>👑 ADMIN CONTROL PANEL</h3>
+  <p class="small">Kabasalan Riders Management</p>
+  <div class="grid">
+   <div class="service">📦<span id="totalorders">0</span>Orders</div>
+   <div class="service">👥<span id="totalusers">0</span>Users</div>
+   <div class="service">🏍️<span id="totalriders">0</span>Riders</div>
+   <div class="service">💰<span id="totalearnings">₱0</span>Revenue</div>
+  </div>
+ </div>
+ <div class="card">
+  <h3>Delivery Fee Settings</h3>
+  <label class="small">Starting fee (₱)</label>
+  <input id="fee" type="number" value="35">
+  <label class="small">Additional store fee (₱)</label>
+  <input id="storefee" type="number" value="10">
+  <button onclick="saveFees()">SAVE FEES</button>
+ </div>
+ <div class="card">
+  <h3>All Orders</h3>
+  <div id="allorders"></div>
+ </div>
+ <div class="card">
+  <h3>Rider Applications</h3>
+  <div id="applications"></div>
+ </div>
+</section>
+
+<section id="tracking" class="hidden">
+ <div class="card">
+  <h3>📍 Delivery Tracking</h3>
+  <div id="trackmap" style="height:260px"></div>
+  <p id="trackstatus">Select an order to track.</p>
+ </div>
+</section>
+
+<section id="chat" class="hidden">
+ <div class="card">
+  <h3>💬 Delivery Chat</h3>
+  <input id="chatorder" placeholder="Order ID">
+  <div id="messages"></div>
+  <input id="chattext" placeholder="Type your message">
+  <button onclick="sendChat()">SEND</button>
+ </div>
+</section>
+</section>
+</main>
+
+<nav id="bottomnav" class="hidden">
+ <button onclick="tab('customer')">🏠<br>Home</button>
+ <button onclick="tab('rider')">🏍️<br>Rider</button>
+ <button onclick="tab('tracking')">📍<br>Track</button>
+ <button onclick="tab('chat')">💬<br>Chat</button>
+ <button onclick="tab('admin')">⚙️<br>Admin</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const db = createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let user=null, profile=null, map=null, marker=null, lat=null, lng=null, currentOrder=null;
+const $=id=>document.getElementById(id);
+window.choose=s=>{$('service').value=s};
+window.login=async()=>{
+ const {data,error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});
+ $('authmsg').textContent=error?.message||'';
+ if(data.user) await start(data.user);
+};
+window.signup=async()=>{
+ const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value});
+ $('authmsg').textContent=error?.message||'Account created. Check your email if confirmation is enabled.';
+ if(data.user && data.session) await start(data.user);
+};
+window.logout=async()=>{await db.auth.signOut();location.reload()};
+async function start(u){
+ user=u;
+ let {data:p}=await db.from('profiles').select('*').eq('id',u.id).single();
+ profile=p;
+ if(!p)return alert('Profile not found. Contact admin.');
+ $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('bottomnav').classList.remove('hidden');
+ $('welcome').textContent='Hello, '+(p.full_name||u.email);
+ $('role').textContent=p.role;
+ $('customer').classList.toggle('hidden',p.role!=='customer');
+ $('rider').classList.toggle('hidden',p.role!=='rider');
+ $('admin').classList.toggle('hidden',p.role!=='admin');
+ $('rider').classList.toggle('hidden',p.role!=='rider');
+ if(p.role==='admin')loadAdmin();
+ if(p.role==='rider')loadRider();
+ if(p.role==='customer')loadOrders();
+ db.channel('orders-live').on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{if(profile.role==='customer')loadOrders();if(profile.role==='rider')loadRider();if(profile.role==='admin')loadAdmin()}).subscribe();
+}
+window.tab=t=>{
+ ['customer','rider','admin','tracking','chat'].forEach(x=>$(x).classList.add('hidden'));
+ $(t).classList.remove('hidden');
+ if(t==='tracking' && currentOrder)showTrack(currentOrder);
+};
+window.locate=()=>{
+ if(!navigator.geolocation)return alert('GPS not supported');
+ navigator.geolocation.getCurrentPosition(pos=>{
+  lat=pos.coords.latitude;lng=pos.coords.longitude;
+  if(!map){map=L.map('map').setView([lat,lng],16);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map)}
+  map.setView([lat,lng],16);
+  if(marker)marker.setLatLng([lat,lng]);else marker=L.marker([lat,lng]).addTo(map);
+  $('address').value=$('address').value||`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+ },e=>alert(e.message),{enableHighAccuracy:true});
+};
+window.book=async()=>{
+ if(!$('service').value||!$('destination').value)return alert('Choose service and destination');
+ const {data,error}=await db.from('orders').insert({
+  customer_id:user.id,service:$('service').value,
+  pickup_address:$('pickup').value,destination:$('destination').value,
+  details:$('details').value,payment_method:$('payment').value,
+  customer_lat:lat,customer_lng:lng,status:'pending',delivery_fee:35
+ }).select().single();
+ $('bookmsg').textContent=error?.message||'Booking submitted!';
+ if(data){currentOrder=data;loadOrders()}
+};
+async function loadOrders(){
+ const {data}=await db.from('orders').select('*').eq('customer_id',user.id).order('created_at',{ascending:false});
+ $('myorders').innerHTML=(data||[]).map(o=>`<div class="item"><b>${o.service}</b><p>${o.destination}</p><span class="status">${o.status}</span><p>Order: ${o.id}</p><button onclick="track('${o.id}')">TRACK</button> <button class="secondary" onclick="chatOrder('${o.id}')">CHAT</button></div>`).join('')||'No orders yet.';
+}
+window.track=async id=>{const {data}=await db.from('orders').select('*').eq('id',id).single();currentOrder=data;tab('tracking');showTrack(data)};
+function showTrack(o){
+ $('trackstatus').textContent='Status: '+o.status;
+ const coords=o.rider_lat&&o.rider_lng?[o.rider_lat,o.rider_lng]:o.customer_lat&&o.customer_lng?[o.customer_lat,o.customer_lng]:[7.89,122.77];
+ if(!$('trackmap')._map){let m=L.map('trackmap').setView(coords,14);$('trackmap')._map=m;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(m);L.marker(coords).addTo(m).bindPopup('Latest available location').openPopup()}
+ else $('trackmap')._map.setView(coords,15);
+}
+window.chatOrder=id=>{ $('chatorder').value=id;tab('chat');loadMessages()};
+window.sendChat=async()=>{
+ const id=$('chatorder').value,body=$('chattext').value.trim();if(!id||!body)return;
+ const {error}=await db.from('messages').insert({order_id:id,sender_id:user.id,body});
+ if(error)alert(error.message);else{$('chattext').value='';loadMessages()}
+};
+async function loadMessages(){
+ const {data}=await db.from('messages').select('*').eq('order_id',$('chatorder').value).order('created_at');
+ $('messages').innerHTML=(data||[]).map(m=>`<p class="item">${m.sender_id===user.id?'You':'Other'}: ${m.body}</p>`).join('');
+}
+window.setOnline=()=>{
+ if(!navigator.geolocation)return;
+ navigator.geolocation.getCurrentPosition(async p=>{
+  const {error}=await db.from('rider_locations').upsert({rider_id:user.id,latitude:p.coords.latitude,longitude:p.coords.longitude,updated_at:new Date().toISOString()});
+  if(error)alert(error.message);else $('availability').textContent='Online';
+ },e=>alert(e.message),{enableHighAccuracy:true});
+};
+async function loadRider(){
+ const {data}=await db.from('orders').select('*').eq('status','pending').order('created_at');
+ $('riderorders').innerHTML=(data||[]).map(o=>`<div class="item"><b>${o.service}</b><p>${o.destination}</p><button onclick="accept('${o.id}')">ACCEPT</button></div>`).join('')||'No available orders.';
+}
+window.accept=async id=>{
+ const {error}=await db.from('orders').update({rider_id:user.id,status:'accepted'}).eq('id',id).eq('status','pending');
+ if(error)alert(error.message);else loadRider();
+};
+window.applyRider=async()=>{
+ const {error}=await db.from('rider_applications').insert({user_id:user.id,full_name:$('rname').value,phone:$('rphone').value,vehicle:$('rvehicle').value,license_number:$('rlicense').value,status:'pending'});
+ $('rmsg').textContent=error?.message||'Application submitted for admin review.';
+};
+async function loadAdmin(){
+ const [o,u,r,a]=await Promise.all([
+ db.from('orders').select('*'),db.from('profiles').select('*'),
+ db.from('profiles').select('*').eq('role','rider'),
+ db.from('rider_applications').select('*').eq('status','pending')
+ ]);
+ $('totalorders').textContent=o.data?.length||0;$('totalusers').textContent=u.data?.length||0;$('totalriders').textContent=r.data?.length||0;
+ $('totalearnings').textContent='₱'+(o.data||[]).reduce((s,x)=>s+Number(x.delivery_fee||0),0);
+ $('allorders').innerHTML=(o.data||[]).map(x=>`<div class="item">${x.service} – ${x.status}<p>${x.destination}</p><button onclick="adminStatus('${x.id}','accepted')">Accept</button> <button class="secondary" onclick="adminStatus('${x.id}','completed')">Complete</button></div>`).join('');
+ $('applications').innerHTML=(a.data||[]).map(x=>`<div class="item">${x.full_name} – ${x.phone} – ${x.vehicle}<p>${x.status}</p><button onclick="approve('${x.user_id}')">APPROVE RIDER</button></div>`).join('')||'No pending applications.';
+}
+window.adminStatus=async(id,status)=>{await db.from('orders').update({status}).eq('id',id);loadAdmin()};
+window.approve=async id=>{await db.from('profiles').update({role:'rider'}).eq('id',id);await db.from('rider_applications').update({status:'approved'}).eq('user_id',id);loadAdmin()};
+window.saveFees=async()=>alert('Fee settings UI ready. Database fee settings will be connected in the next update.');
+db.auth.getSession().then(({data})=>{if(data.session)start(data.session.user)});
+</script>
+</body>
+    </html>
+    
