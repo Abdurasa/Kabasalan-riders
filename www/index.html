@@ -201,6 +201,8 @@ nav button{background:transparent;color:#087c45;padding:9px 5px;font-size:12px}
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { Capacitor } from 'https://cdn.jsdelivr.net/npm/@capacitor/core@6.0.0/+esm';
+import { Geolocation } from 'https://cdn.jsdelivr.net/npm/@capacitor/geolocation@6.0.0/+esm';
 
 const db = createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let user=null, profile=null, map=null, marker=null, lat=null, lng=null, currentOrder=null;
@@ -252,83 +254,56 @@ window.tab=t=>{
  $(t).classList.remove('hidden');
  if(t==='tracking' && currentOrder)showTrack(currentOrder);
 };
-window.locate=()=>{
- if(!navigator.geolocation)return alert('GPS not supported');
- navigator.geolocation.getCurrentPosition(pos=>{
-  lat=pos.coords.latitude;lng=pos.coords.longitude;
-  if(!map){map=L.map('map').setView([lat,lng],16);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map)}
-  map.setView([lat,lng],16);
-  if(marker)marker.setLatLng([lat,lng]);else marker=L.marker([lat,lng]).addTo(map);
-  $('address').value=$('address').value||`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
- },e=>alert(e.message),{enableHighAccuracy:true});
+window.locate = async () => {
+  try {
+    let pos;
+
+    if (Capacitor.isNativePlatform()) {
+      const permission = await Geolocation.requestPermissions();
+
+      if (permission.location !== 'granted') {
+        alert('Please allow location permission.');
+        return;
+      }
+
+      pos = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: 20000
+      });
+    } else {
+      pos = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+         enableHighAccuracy: true,
+          timeout: 20000
+        });
+      });
+    }
+
+    lat = pos.coords.latitude;
+    lng = pos.coords.longitude;
+
+    if (!map) {
+      map = L.map('map').setView([lat, lng], 16);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+    }
+
+    map.setView([lat, lng], 16);
+
+    if (marker) {
+      marker.setLatLng([lat, lng]);
+    } else {
+      marker = L.marker([lat, lng]).addTo(map);
+    }
+
+    $('address').value =
+      $('address').value || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+    setTimeout(() => map.invalidateSize(), 200);
+    alert('Location successfully detected!');
+
+  } catch (e) {
+    alert('Location error: ' + e.message);
+  }
 };
-window.book=async()=>{
- if(!$('service').value||!$('destination').value)return alert('Choose service and destination');
- const {data,error}=await db.from('orders').insert({
-  customer_id:user.id,service:$('service').value,
-  pickup_address:$('pickup').value,destination:$('destination').value,
-  details:$('details').value,payment_method:$('payment').value,
-  customer_lat:lat,customer_lng:lng,status:'pending',delivery_fee:35
- }).select().single();
- $('bookmsg').textContent=error?.message||'Booking submitted!';
- if(data){currentOrder=data;loadOrders()}
-};
-async function loadOrders(){
- const {data}=await db.from('orders').select('*').eq('customer_id',user.id).order('created_at',{ascending:false});
- $('myorders').innerHTML=(data||[]).map(o=>`<div class="item"><b>${o.service}</b><p>${o.destination}</p><span class="status">${o.status}</span><p>Order: ${o.id}</p><button onclick="track('${o.id}')">TRACK</button> <button class="secondary" onclick="chatOrder('${o.id}')">CHAT</button></div>`).join('')||'No orders yet.';
-}
-window.track=async id=>{const {data}=await db.from('orders').select('*').eq('id',id).single();currentOrder=data;tab('tracking');showTrack(data)};
-function showTrack(o){
- $('trackstatus').textContent='Status: '+o.status;
- const coords=o.rider_lat&&o.rider_lng?[o.rider_lat,o.rider_lng]:o.customer_lat&&o.customer_lng?[o.customer_lat,o.customer_lng]:[7.89,122.77];
- if(!$('trackmap')._map){let m=L.map('trackmap').setView(coords,14);$('trackmap')._map=m;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(m);L.marker(coords).addTo(m).bindPopup('Latest available location').openPopup()}
- else $('trackmap')._map.setView(coords,15);
-}
-window.chatOrder=id=>{ $('chatorder').value=id;tab('chat');loadMessages()};
-window.sendChat=async()=>{
- const id=$('chatorder').value,body=$('chattext').value.trim();if(!id||!body)return;
- const {error}=await db.from('messages').insert({order_id:id,sender_id:user.id,body});
- if(error)alert(error.message);else{$('chattext').value='';loadMessages()}
-};
-async function loadMessages(){
- const {data}=await db.from('messages').select('*').eq('order_id',$('chatorder').value).order('created_at');
- $('messages').innerHTML=(data||[]).map(m=>`<p class="item">${m.sender_id===user.id?'You':'Other'}: ${m.body}</p>`).join('');
-}
-window.setOnline=()=>{
- if(!navigator.geolocation)return;
- navigator.geolocation.getCurrentPosition(async p=>{
-  const {error}=await db.from('rider_locations').upsert({rider_id:user.id,latitude:p.coords.latitude,longitude:p.coords.longitude,updated_at:new Date().toISOString()});
-  if(error)alert(error.message);else $('availability').textContent='Online';
- },e=>alert(e.message),{enableHighAccuracy:true});
-};
-async function loadRider(){
- const {data}=await db.from('orders').select('*').eq('status','pending').order('created_at');
- $('riderorders').innerHTML=(data||[]).map(o=>`<div class="item"><b>${o.service}</b><p>${o.destination}</p><button onclick="accept('${o.id}')">ACCEPT</button></div>`).join('')||'No available orders.';
-}
-window.accept=async id=>{
- const {error}=await db.from('orders').update({rider_id:user.id,status:'accepted'}).eq('id',id).eq('status','pending');
- if(error)alert(error.message);else loadRider();
-};
-window.applyRider=async()=>{
- const {error}=await db.from('rider_applications').insert({user_id:user.id,full_name:$('rname').value,phone:$('rphone').value,vehicle:$('rvehicle').value,license_number:$('rlicense').value,status:'pending'});
- $('rmsg').textContent=error?.message||'Application submitted for admin review.';
-};
-async function loadAdmin(){
- const [o,u,r,a]=await Promise.all([
- db.from('orders').select('*'),db.from('profiles').select('*'),
- db.from('profiles').select('*').eq('role','rider'),
- db.from('rider_applications').select('*').eq('status','pending')
- ]);
- $('totalorders').textContent=o.data?.length||0;$('totalusers').textContent=u.data?.length||0;$('totalriders').textContent=r.data?.length||0;
- $('totalearnings').textContent='₱'+(o.data||[]).reduce((s,x)=>s+Number(x.delivery_fee||0),0);
- $('allorders').innerHTML=(o.data||[]).map(x=>`<div class="item">${x.service} – ${x.status}<p>${x.destination}</p><button onclick="adminStatus('${x.id}','accepted')">Accept</button> <button class="secondary" onclick="adminStatus('${x.id}','completed')">Complete</button></div>`).join('');
- $('applications').innerHTML=(a.data||[]).map(x=>`<div class="item">${x.full_name} – ${x.phone} – ${x.vehicle}<p>${x.status}</p><button onclick="approve('${x.user_id}')">APPROVE RIDER</button></div>`).join('')||'No pending applications.';
-}
-window.adminStatus=async(id,status)=>{await db.from('orders').update({status}).eq('id',id);loadAdmin()};
-window.approve=async id=>{await db.from('profiles').update({role:'rider'}).eq('id',id);await db.from('rider_applications').update({status:'approved'}).eq('user_id',id);loadAdmin()};
-window.saveFees=async()=>alert('Fee settings UI ready. Database fee settings will be connected in the next update.');
-db.auth.getSession().then(({data})=>{if(data.session)start(data.session.user)});
-</script>
-</body>
-    </html>
-    
